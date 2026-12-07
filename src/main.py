@@ -6,6 +6,7 @@ import importlib.util
 import json
 import math
 from pathlib import Path
+from time import perf_counter
 
 ROOT = Path(__file__).resolve().parents[1]
 PLANET_IDS = tuple("bcdefgh")
@@ -63,7 +64,7 @@ def main():
     parser.add_argument("--evaluator", type=Path, default=ROOT / "data" / "esa_trappist_tour.py")
     parser.add_argument("--budget", type=int, default=1000)
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--method", choices=("random", "genetic"), default="genetic")
+    parser.add_argument("--method", choices=("random", "genetic", "refine"), default="genetic")
     parser.add_argument("--example", action="store_true", help="Evaluate the official ESA example.")
     parser.add_argument("--output", type=Path, help="Save the Pareto front and decision vectors as JSON.")
     args = parser.parse_args()
@@ -80,14 +81,28 @@ def main():
             print_route(udp.fitness(candidate), candidate, planets)
             return
 
-        from search import DV_REFERENCE, TIME_REFERENCE, pareto_front, search
+        from search import DV_REFERENCE, TIME_REFERENCE, pareto_front, refine_example, search
 
-        feasible, failures = search(udp, args.budget, args.seed, args.method)
-        front = pareto_front(feasible)
+        started = perf_counter()
+        if args.method == "refine":
+            before, after, feasible, failures = refine_example(udp, args.budget, args.seed)
+            print("Before refinement (official ESA example)")
+            print_route(*before, planets)
+            print("\nAfter refinement")
+            print_route(*after, planets)
+            print("\nSearch summary (excludes the starting example evaluation)")
+        else:
+            feasible, failures = search(udp, args.budget, args.seed, args.method)
+        elapsed = perf_counter() - started
+        frontier_candidates = feasible
+        if args.method == "refine":
+            frontier_candidates = [entry for entry in feasible if entry[1] != before[1]]
+        front = pareto_front(frontier_candidates)
         print(f"Method: {args.method} | Seed: {args.seed} | Evaluations: {args.budget}")
         print(f"Feasible: {len(feasible)} | Evaluation failures: {failures} | Pareto routes: {len(front)}")
         scoring = sum(f[0] < DV_REFERENCE and f[1] < TIME_REFERENCE for f, _ in feasible)
         print(f"Within both ESA scoring thresholds: {scoring}")
+        print(f"Elapsed time: {elapsed:.3f} s")
         if front:
             for label, (fitness, candidate) in (
                 ("Shortest feasible trajectory", front[0]),
