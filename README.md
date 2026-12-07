@@ -8,9 +8,27 @@ The spacecraft must visit each of the seven TRAPPIST-1 planets exactly once. Eac
 
 The goal is to minimize total delta-v in metres per second and total flight time in days while satisfying the official trajectory constraints. Feasible solutions can be compared using Pareto dominance.
 
-## Run the notebook
+## Run the planner in Visual
 
-Open [the project notebook in Kaggle](https://www.kaggle.com/code/deabeqiri/notebooke43c97d68e?scriptVersionId=379420203), or import [the notebook from this repository](notebooks/trappist-tour.ipynb) into Kaggle. Enable Internet in the notebook's session options and run the cells in order. The setup creates an isolated Python 3.13 environment with PyKEP 2.6.4 and PyGMO, then downloads the official ESA evaluator.
+Open this repository in Visual Studio or VS Code and use its terminal. Run the setup below from the repository root. On Windows, start in a terminal that has Conda available, such as the Miniforge Prompt.
+
+```powershell
+conda create -n trappist-tour -c conda-forge --override-channels python=3.13 pykep=2.6.4
+New-Item -ItemType Directory -Force data
+Invoke-WebRequest -Uri "https://api.optimize.esa.int/media/problems/spoc-trappist-tour-trappist-tour-1679042673855.py" -OutFile "data/esa_trappist_tour.py"
+```
+
+Download [NASA's TRAPPIST-1 dataset from Kaggle](https://www.kaggle.com/datasets/nasa/trappist1), extract `dataset.csv`, and put it in the `data` directory. The CSV supplies planet IDs and orbital periods for the route display. The ESA evaluator supplies the trajectory physics and constraints.
+
+Test the official example, then run the planner:
+
+```powershell
+conda run -n trappist-tour python src/main.py --example
+conda run -n trappist-tour python src/main.py --method genetic --budget 1000 --seed 42 --output pareto.json
+conda run -n trappist-tour python src/main.py --method random --budget 1000 --seed 42
+```
+
+The terminal shows the evaluation counts and the shortest and lowest-delta-v feasible trajectories found. The optional JSON output stores the Pareto front and each trajectory's 34 decision variables. Use `--help` to see inputs, including custom file paths. The planner runs independently of Kaggle after the CSV is downloaded.
 
 ## Experiments
 
