@@ -26,6 +26,7 @@ Test the official example, then run the planner:
 conda run -n trappist-tour python src/main.py --example
 conda run -n trappist-tour python src/main.py --method genetic --budget 1000 --seed 42 --output pareto.json
 conda run -n trappist-tour python src/main.py --method random --budget 1000 --seed 42
+conda run -n trappist-tour python src/main.py --method refine --budget 5000 --seed 42 --output refined-pareto.json
 ```
 
 The terminal shows the evaluation counts and the shortest and lowest-delta-v feasible trajectories found. The optional JSON output stores the Pareto front and each trajectory's 34 decision variables. Use `--help` to see inputs, including custom file paths. The planner runs independently of Kaggle after the CSV is downloaded.
@@ -40,6 +41,12 @@ The notebook checks the official example, implements random search and a genetic
 | Genetic algorithm | 2,699 / 5,000 (54.0%) | 0.475 s | 0 |
 
 The genetic algorithm produced more feasible evaluations in every run. Neither method found a trajectory inside both ESA scoring thresholds. The notebook includes code to reproduce the feasible Pareto fronts and a time and space complexity analysis.
+
+## Local refinement of the official example
+
+The refinement mode starts from the ESA example, preserves its planet order, and makes small changes to individual continuous variables within their bounds. It accepts feasible improvements using the sum of delta-v and flight time normalized by the ESA reference values. The CLI displays the starting and final trajectories separately and exports the nondominated generated routes. This seeded experiment is separate from the random and genetic comparison.
+
+In the Linux verification run with seed 42 and 5,000 mutations after the starting evaluation, the example improved from **2,378.99 m/s and 3,469.83 days** to **1,282.94 m/s and 3,468.94 days**. The final trajectory satisfied the official constraints and both scoring thresholds.
 
 ## References
 
