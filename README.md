@@ -8,19 +8,20 @@ The spacecraft must visit each of the seven TRAPPIST-1 planets exactly once. Eac
 
 The goal is to minimize total delta-v in metres per second and total flight time in days while satisfying the official trajectory constraints. Feasible solutions can be compared using Pareto dominance.
 
-## Implementation plan
+## Run the notebook
 
-1. Run the official ESA evaluator on its example trajectory.
-2. Implement a reproducible random-search baseline.
-3. Implement a genetic algorithm for the mixed continuous and permutation representation.
-4. Compare both methods using the same evaluation budget and multiple random seeds.
-5. Report feasibility, runtime, Pareto fronts, and time and space complexity.
+Open [the project notebook in Kaggle](https://www.kaggle.com/code/deabeqiri/notebooke43c97d68e?scriptVersionId=379420203), or import [the notebook from this repository](notebooks/trappist-tour.ipynb) into Kaggle. Enable Internet in the notebook's session options and run the cells in order. The setup creates an isolated Python 3.13 environment with PyKEP 2.6.4 and PyGMO, then downloads the official ESA evaluator.
 
-## Tools
+## Experiments
 
-- Python for implementations.
-- Kaggle Notebooks for experiments.
-- GitHub for version control.
+The notebook checks the official example, implements random search and a genetic algorithm, and compares them at equal evaluation budgets. The larger experiment used seeds 42–46 and 1,000 evaluator calls per method per seed.
+
+| Method | Feasible evaluations | Median search time per 1,000 evaluations | ESA hypervolume |
+| --- | ---: | ---: | ---: |
+| Random search | 275 / 5,000 (5.5%) | 0.390 s | 0 |
+| Genetic algorithm | 2,699 / 5,000 (54.0%) | 0.475 s | 0 |
+
+The genetic algorithm produced more feasible evaluations in every run. Neither method found a trajectory inside both ESA scoring thresholds. The notebook includes code to reproduce the feasible Pareto fronts and a time and space complexity analysis.
 
 ## References
 
