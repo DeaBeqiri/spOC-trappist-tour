@@ -21,3 +21,7 @@ htmlcov/
 
 # Local configuration
 .env
+
+# Local input files
+/data/dataset.csv
+/data/esa_trappist_tour.py
