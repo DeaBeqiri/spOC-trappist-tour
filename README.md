@@ -26,12 +26,12 @@ The goal is to minimize total delta-v in metres per second and total flight time
 
 ## Run the planner in Visual
 
-Open this repository in Visual Studio or VS Code and use its terminal. Run the setup below from the repository root. On Windows, start in a terminal that has Conda available, such as the Miniforge Prompt.
+Open the repository folder in Visual Studio or VS Code. On Windows, use the Miniforge Prompt for the commands below. Start from the repository root.
 
-```powershell
-conda create -n trappist-tour -c conda-forge --override-channels python=3.13 pykep=2.6.4
-New-Item -ItemType Directory -Force data
-Invoke-WebRequest -Uri "https://api.optimize.esa.int/media/problems/spoc-trappist-tour-trappist-tour-1679042673855.py" -OutFile "data/esa_trappist_tour.py"
+```bat
+conda env create -f environment.yml
+mkdir data
+curl.exe -fL "https://api.optimize.esa.int/media/problems/spoc-trappist-tour-trappist-tour-1679042673855.py" -o "data/esa_trappist_tour.py"
 ```
 
 Download [NASA's TRAPPIST-1 dataset from Kaggle](https://www.kaggle.com/datasets/nasa/trappist1), extract `dataset.csv`, and put it in the `data` directory. The CSV supplies planet IDs and orbital periods for the route display. The ESA evaluator supplies the trajectory physics and constraints.
@@ -42,7 +42,7 @@ Test the official example, then run the planner:
 conda run -n trappist-tour python src/main.py --example
 conda run -n trappist-tour python src/main.py --method genetic --budget 1000 --seed 42 --output pareto.json
 conda run -n trappist-tour python src/main.py --method random --budget 1000 --seed 42
-conda run -n trappist-tour python src/main.py --method refine --budget 5000 --seed 42 --output refined-pareto.json
+conda run -n trappist-tour python src/main.py --method refine --budget 5000 --seed 42 --output refined-pareto.json --submission submission.json
 ```
 
 The terminal shows the evaluation counts and the shortest and lowest-delta-v feasible trajectories found. The optional JSON output stores the Pareto front and each trajectory's 34 decision variables. Use `--help` to see inputs, including custom file paths. The planner runs independently of Kaggle after the CSV is downloaded.
@@ -66,14 +66,34 @@ In the Linux verification run with seed 42 and 5,000 mutations after the startin
 
 ## Reproduce and verify the results
 
-Run the refinement command above to generate `refined-pareto.json`. To reproduce the exported candidates, keep its points below both ESA scoring thresholds and place their `decision_vector` arrays in the ESA format shown in `results/submission.json`. All seven vectors were evaluated again with the official evaluator and checked for dimension, parameter bounds, a valid permutation, and both physical constraint results. The local refinement explores the continuous variables for one fixed planetary order. The random and genetic searches also explore different orders.
+The refinement command generates an analysis JSON and an ESA-format `submission.json`. The `--submission` option exports up to 100 nondominated candidates that meet both scoring thresholds. Execute the automated checks with the evaluator installed:
+
+```bat
+conda run -n trappist-tour python -m unittest discover -s tests -v
+```
+
+The tests cover bounded candidate generation, permutation preservation, Pareto filtering, the submission limit, and re-evaluation of all seven published vectors. The official-evaluator test reports a skip if the downloaded evaluator is missing.
 
 ## Project files
 
-- `src/main.py` reads the inputs, runs the requested search, and prints terminal results.
-- `src/search.py` implements the search methods and Pareto filtering.
-- `results/` contains the verified trajectory vectors and Pareto figure.
-- `notebooks/` preserves earlier experiments and the complexity analysis.
+| File | Responsibility |
+| --- | --- |
+| `src/main.py` | Terminal arguments and input/output flow |
+| `src/planet_data.py` | Load and validate the Kaggle CSV |
+| `src/evaluator.py` | Load and call the official ESA evaluator |
+| `src/search.py` | Random search and genetic search |
+| `src/refinement.py` | Optimize the official example at a fixed planet order |
+| `src/results.py` | Pareto filtering, terminal route display, and JSON exports |
+| `tests/test_project.py` | Regression tests for encoding, scoring, and export |
+| `environment.yml` | Local Conda dependencies |
+| `results/` | Verified candidates and Pareto graph |
+| `notebooks/` | Earlier experiment comparisons and complexity analysis |
+
+## Requirements and complexity
+
+A valid decision vector has 27 bounded continuous parameters and a permutation of the seven planet IDs. The official evaluator requires the spacecraft to stay at least 834,840 km from the star. The two minimized objectives are total impulsive delta-v in m/s and total flight time in days. The Kaggle CSV provides the planet labels and orbital periods shown at the terminal. The official evaluator uses its own trajectory model.
+
+Let **B** be the evaluation budget, **d** the number of continuous variables, **k** the number of planets, **P** the genetic population size, **F** the number of feasible samples retained, and **E** the time for one ESA evaluation. Random search takes O(B(d + k + E)) time. Genetic search takes O(B(d + k² + P log P + E)) time using a conservative bound for population sorting and list membership during crossover. Local refinement takes O(B(d + E) + Fk) time and one extra evaluation for the starting example. Search storage is O(F(d + k)) for retained routes, with O(P(d + k)) extra for the genetic population. Pareto extraction takes O(F log F) time and O(F) auxiliary space.
 
 ## References
 
