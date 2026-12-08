@@ -1,12 +1,13 @@
 """Read planet data and plan feasible trajectories using the official ESA UDP."""
 
 import argparse
+import sys
 from pathlib import Path
 from time import perf_counter
 
 from evaluator import load_evaluator
 from memetic import memetic_search
-from planet_data import read_planets
+from planet_data import PLANET_IDS, read_planets
 from refinement import refine_example
 from results import (
     hypervolume,
@@ -22,7 +23,7 @@ from search import search, seeded_genetic
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dataset", type=Path, default=ROOT / "data" / "dataset.csv")
     parser.add_argument("--evaluator", type=Path, default=ROOT / "data" / "esa_trappist_tour.py")
@@ -34,7 +35,7 @@ def main():
     mode.add_argument("--verify", type=Path, help="Check an ESA submission and calculate its hypervolume.")
     parser.add_argument("--output", type=Path, help="Save the Pareto front and decision vectors as JSON.")
     parser.add_argument("--submission", type=Path, help="Export scoring Pareto routes in ESA format.")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if args.budget < 1 or args.seed < 0:
         parser.error("Use a positive evaluation budget and a non-negative seed.")
 
@@ -50,6 +51,16 @@ def main():
             print(f"Within both ESA scoring thresholds: {sum(scores(f) for f, _ in evaluated)}")
             print(f"Nondominated objective pairs: {len(front)}")
             print(f"Hypervolume: {hypervolume(front):,.2f}")
+            scoring_front = [entry for entry in front if scores(entry[0])]
+            if scoring_front:
+                for label, (fitness, vector) in (
+                    ("Shortest scoring trajectory", scoring_front[0]),
+                    ("Lowest delta-v scoring trajectory", scoring_front[-1]),
+                ):
+                    order = " -> ".join(PLANET_IDS[i] for i in vector[-len(PLANET_IDS):])
+                    print(f"\n{label}")
+                    print(f"Visit order: {order}")
+                    print(f"Delta-v: {fitness[0]:,.2f} m/s | Flight time: {fitness[1]:,.2f} days")
             return
 
         planets = read_planets(args.dataset)
@@ -102,4 +113,5 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    arguments = sys.argv[1:] or ["--verify", str(ROOT / "results" / "submission.json")]
+    main(arguments)
