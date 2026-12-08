@@ -57,17 +57,12 @@ mkdir -p data
 curl -fL "https://api.optimize.esa.int/media/problems/spoc-trappist-tour-trappist-tour-1679042673855.py" -o "data/esa_trappist_tour.py"
 ```
 
-The comparison and verifier use the ESA evaluator alone. For planet lookup or the regular planner commands, extract `dataset.csv` into `data` from the NASA catalog on Kaggle. Its values are used for display. The optimizer uses the ESA trajectory model. [NASA TRAPPIST-1 dataset](https://www.kaggle.com/datasets/nasa/trappist1)
+The comparison and verifier use the ESA evaluator alone. For route display in the regular planner commands, extract `dataset.csv` into `data` from the NASA catalog on Kaggle. Its values are used for display. The optimizer uses the ESA trajectory model. [NASA TRAPPIST-1 dataset](https://www.kaggle.com/datasets/nasa/trappist1)
 
 ```sh
 conda run -n trappist-tour python src/main.py --example
 conda run -n trappist-tour python src/main.py --method memetic --budget 50000 --seed 42 --output pareto.json --submission submission.json
-conda run -n trappist-tour python src/main.py --planet e
-conda run -n trappist-tour python src/main.py --planet all
-conda run --no-capture-output -n trappist-tour python src/main.py --planet
 ```
-
-The last command asks for a letter from b through h or `all`. It displays the ESA ID and CSV fields, with missing values labeled explicitly.
 
 ## Reproduce the comparison and submission
 
