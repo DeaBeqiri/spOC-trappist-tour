@@ -1,9 +1,8 @@
 """Seeded random and genetic searches for the ESA TRAPPIST Tour UDP."""
 
-from contextlib import redirect_stdout
-from io import StringIO
-
 import numpy as np
+
+from evaluator import evaluate
 
 DV_REFERENCE = 2500
 TIME_REFERENCE = 4000
@@ -31,16 +30,6 @@ def offspring(first, second, rng, lower, upper):
         i, j = rng.choice(planet_count, size=2, replace=False)
         order[i], order[j] = order[j], order[i]
     return values, order
-
-
-def evaluate(udp, candidate):
-    values, order = candidate
-    try:
-        with redirect_stdout(StringIO()):
-            fitness = udp.fitness(values.tolist() + order.tolist())
-    except (RuntimeError, ValueError, ArithmeticError):
-        return None
-    return tuple(map(float, fitness)) if len(fitness) == 4 and np.isfinite(fitness).all() else None
 
 
 def selection_key(fitness):
@@ -86,52 +75,3 @@ def search(udp, budget, seed, method):
                 population.pop()
 
     return feasible, failures
-
-
-def refine_example(udp, budget, seed):
-    """Improve the official example with bounded single-parameter mutations."""
-    rng = np.random.default_rng(seed)
-    planet_count = udp.get_nix()
-    starting_vector = udp.example()
-    example = np.asarray(starting_vector, dtype=float)
-    values = example[:-planet_count].copy()
-    order = example[-planet_count:].astype(int)
-    lower, upper = (np.asarray(bound[:-planet_count]) for bound in udp.get_bounds())
-
-    initial = evaluate(udp, (values, order))
-    if initial is None or initial[2] != 0 or initial[3] > 0:
-        raise ValueError("The official starting trajectory did not evaluate as feasible.")
-
-    best_fitness = initial
-    best_values = values
-    feasible = []
-    failures = 0
-    for _ in range(budget):
-        candidate = best_values.copy()
-        index = rng.integers(len(candidate))
-        step = rng.normal() * 0.002 * (upper[index] - lower[index])
-        candidate[index] = np.clip(candidate[index] + step, lower[index], upper[index])
-
-        fitness = evaluate(udp, (candidate, order))
-        if fitness is None:
-            failures += 1
-        elif fitness[2] == 0 and fitness[3] <= 0:
-            feasible.append((fitness, candidate.tolist() + order.tolist()))
-            if selection_key(fitness) < selection_key(best_fitness):
-                best_fitness, best_values = fitness, candidate
-
-    before = (initial, starting_vector)
-    after = (best_fitness, best_values.tolist() + order.tolist())
-    return before, after, feasible, failures
-
-
-def pareto_front(feasible):
-    """Return distinct nondominated objective pairs with their trajectories."""
-    ordered = sorted(feasible, key=lambda entry: (entry[0][1], entry[0][0]))
-    front = []
-    best_delta_v = float("inf")
-    for entry in ordered:
-        if entry[0][0] < best_delta_v:
-            front.append(entry)
-            best_delta_v = entry[0][0]
-    return front
