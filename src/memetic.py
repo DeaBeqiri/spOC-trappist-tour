@@ -18,16 +18,22 @@ def mutate(values, order, rng, step):
     return child, order
 
 
-def memetic_search(udp, budget, seed):
+# Low weights emphasize delta-v. High weights favor shorter missions.
+TIME_WEIGHTS = (0.05, 0.25, 1, 4, 12, 30, 60, 120)
+
+
+def memetic_search(udp, budget, seed, *, use_example=True, weights=TIME_WEIGHTS, shrink=True):
     """Evolve several weighted incumbents and retain all feasible evaluations."""
     rng = np.random.default_rng(seed)
     count = udp.get_nix()
     lower, upper = (np.asarray(bound[:-count]) for bound in udp.get_bounds())
     span = upper - lower
-    example = udp.example()
-    start = (np.clip((np.asarray(example[:-count]) - lower) / span, 0, 1),
-             np.asarray(example[-count:], dtype=int))
-    weights = (0.05, 0.25, 1, 4, 12, 30, 60, 120)
+    if use_example:
+        example = udp.example()
+        start = (np.clip((np.asarray(example[:-count]) - lower) / span, 0, 1),
+                 np.asarray(example[-count:], dtype=int))
+    else:
+        start = random_candidate(rng, np.zeros_like(lower), np.ones_like(upper), count)
     population = [start] * len(weights)
     fitnesses = [None] * len(weights)
     stagnation = [0] * len(weights)
@@ -40,11 +46,11 @@ def memetic_search(udp, budget, seed):
 
     for iteration in range(budget):
         slot = iteration % len(weights)
-        weight = weights[slot]
         parent, order = population[slot]
         if iteration == 0:
             child = parent
         elif iteration % 31 == 0:
+            # Random restarts test a different part of the search space.
             child, order = random_candidate(rng, np.zeros_like(lower), np.ones_like(upper), count)
         else:
             # Exchange one coordinate between compatible trajectories. For the
@@ -55,7 +61,7 @@ def memetic_search(udp, budget, seed):
                 parent = parent.copy()
                 parent[index] = partner[index]
             # Try finer steps after a prolonged period without improvement.
-            scale = 0.004 / (1 + stagnation[slot] / 80)
+            scale = 0.004 / (1 + stagnation[slot] / 80) if shrink else 0.004
             child, order = mutate(parent, order, rng, scale)
         values = np.clip(lower + child * span, lower, upper)
         fitness = evaluate(udp, (values, order))

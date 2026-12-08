@@ -17,7 +17,7 @@ from results import (
     write_results,
     write_submission,
 )
-from search import search
+from search import search, seeded_genetic
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -28,7 +28,7 @@ def main():
     parser.add_argument("--evaluator", type=Path, default=ROOT / "data" / "esa_trappist_tour.py")
     parser.add_argument("--budget", type=int, default=1000)
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--method", choices=("random", "genetic", "refine", "memetic"), default="genetic")
+    parser.add_argument("--method", choices=("random", "genetic", "refine", "memetic", "seeded-genetic"), default="genetic")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--example", action="store_true", help="Evaluate the official ESA example.")
     mode.add_argument("--verify", type=Path, help="Check an ESA submission and calculate its hypervolume.")
@@ -66,6 +66,8 @@ def main():
             print("\nAfter refinement")
             print_route(*after, planets)
             print("\nSearch summary (excludes the starting example evaluation)")
+        elif args.method == "seeded-genetic":
+            feasible, failures = seeded_genetic(udp, args.budget, args.seed)
         elif args.method == "memetic":
             feasible, failures = memetic_search(udp, args.budget, args.seed)
         else:
