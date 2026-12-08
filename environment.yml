@@ -1,0 +1,8 @@
+name: trappist-tour
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - python=3.13
+  - pykep=2.6.4
+  - numpy=2.3.5
