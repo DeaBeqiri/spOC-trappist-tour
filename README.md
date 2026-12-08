@@ -1,116 +1,116 @@
 # ESA SpOC – TRAPPIST Tour
 
-A university project for Algorithms and Data Structures based on ESA's Space Optimisation Competition (SpOC) TRAPPIST Tour challenge.
+A university project for Algorithms and Data Structures. Find trade-offs between total delta-v (m/s) and mission time (days) while visiting all seven TRAPPIST-1 planets.
 
-## Results at a glance
+## Results
 
-The official ESA evaluator verified 76 nondominated trajectories from the seeded local refinement experiment. Each meets the reference thresholds of 2,500 m/s and 4,000 days.
+The new submission has **34 verified scoring trajectories** and hypervolume **1,101,741.23**. The memetic search produced 25 submitted vectors, including the shortest. Fixed-order refinement produced the other 9, including the lowest-delta-v trajectory.
 
-| Metric | Verified result |
-| --- | ---: |
-| Lowest delta-v among scoring trajectories | 1,154.97 m/s in 3,468.74 days |
-| Shortest scoring trajectory | 3,458.72 days at 2,414.77 m/s |
-| Scoring trajectories in the exported Pareto front | 76 |
-| Local hypervolume | 723,444.79 |
-| Local hypervolume after the first 5,000 mutations | 655,066.65 |
-| Hypervolume of the official starting example alone | 64,155.00 |
+| Submission | Hypervolume | Vectors | Lowest delta-v (m/s) | Scoring time range (days) |
+| --- | ---: | ---: | ---: | ---: |
+| Earlier refinement run, seed 42, 5,000 mutations | 655,066.65 | 7 | 1,282.94 | 3,458.72–3,468.94 |
+| Previous repository result, seed 42, 50,000 mutations | 723,444.79 | 76 | 1,154.97 | 3,458.72–3,468.74 |
+| Merged comparison, seeds 42–46, 50,000 calls per method and seed | 1,101,741.23 | 34 | 1,128.12 | 3,180.23–3,468.70 |
 
-![Pareto front of the verified TRAPPIST Tour trajectories](results/pareto-front.svg)
+For comparison, the official example alone has hypervolume 64,155.00. The shortest submitted route saves 278.49 days relative to the previous repository result.
 
-[Candidate trajectories in ESA JSON format](results/submission.json). Hypervolume was computed locally as the union of rectangles from the scoring trajectories to ESA's reference point. The results have no official leaderboard placement.
+| Method | Feasible calls | Scoring calls | Pooled hypervolume | Median search time per seed on Linux |
+| --- | ---: | ---: | ---: | ---: |
+| Random | 13,778 | 0 | 0.00 | 10.29 s |
+| Genetic baseline | 170,200 | 0 | 0.00 | 12.29 s |
+| Memetic | 203,700 | 138,840 | 1,087,507.65 | 11.24 s |
+| Fixed-order refinement | 217,122 | 189,115 | 737,963.35 | 9.46 s |
 
-## Problem
+Counts include repeat evaluations. Each method had 250,000 calls across the five seeds. The memetic method found scoring trajectories in all five runs. It evaluated alternate visit orders, including a scoring alternate in the instrumented seed-42 run. Every vector selected for the final front uses the example order b–c–d–e–f–g–h. The complete set of searches took about 218 seconds on the Linux test machine.
 
-The spacecraft must visit each of the seven TRAPPIST-1 planets exactly once. Each candidate trajectory contains 34 decision variables: 27 continuous parameters for the trajectory and seven integer planet IDs for the visit order.
+![Feasible and scoring Pareto fronts](results/pareto-front.svg)
 
-The goal is to minimize total delta-v in metres per second and total flight time in days while satisfying the official trajectory constraints. The spacecraft starts on a sphere of radius 10 AU. The official model allows a gravity-assisted flyby at each interplanetary departure and at most one deep-space impulse per planet-to-planet leg.
+[Download the verified ESA-format submission](results/submission.json). Hypervolume is computed locally using ESA's reference point. The results have no official leaderboard placement.
 
-| Decision-vector section | Parameters | Bounds |
+## Decision vector and scoring
+
+The spacecraft starts 10 AU from TRAPPIST-1. The 34-component decision vector contains 27 continuous values followed by seven integer planet IDs.
+
+| Section | Variables | Bounds |
 | --- | --- | --- |
-| Entry leg | `[u, v, T0]` | `u` in [0, 1], `v` in [0.25, 0.75], `T0` in [5, 2000] days |
-| Six planet-to-planet legs | `[beta, rp/rP, eta, T]` per leg | `beta` in [0, 2π], `rp/rP` in [1.1, 100], `eta` in [0.001, 0.999], `T` in [5, 2000] days |
-| Visit order | `[s0, s1, s2, s3, s4, s5, s6]` | A permutation of the integer IDs 0–6, corresponding to planets b–h |
+| Entry leg | `u, v, T0` | [0, 1], [0.25, 0.75], [5, 2000] days |
+| Six transfer legs | `beta, rp/rP, eta, T` for each | [0, 2π], [1.1, 100], [0.001, 0.999], [5, 2000] days |
+| Visit order | `s0, …, s6` | Permutation of IDs 0–6, corresponding to b–h |
 
-`u` and `v` set the entry direction, `beta` and `rp/rP` set the flyby geometry, and `eta` marks the fraction of the leg before the deep-space maneuver. Each transfer block follows the order encoded in the last seven variables. The evaluator enforces a minimum distance of 834,840 km from TRAPPIST-1 throughout the flight.
+The evaluator supplies these bounds and models each gravity-assisted flyby and deep-space impulse. The equality constraint requires each planet to be visited once. The inequality constraint enforces a minimum distance of 834,840 km from the star. Only feasible routes with delta-v strictly below 2,500 m/s and time strictly below 4,000 days contribute to the hypervolume.
 
-## Run the planner locally
+## Setup and run
 
-Open the repository folder in Visual Studio or VS Code. On Windows, use the Miniforge Prompt for the commands below. Start from the repository root.
+From the repository root, create the environment with Miniforge. On Windows, use **Miniforge Prompt**.
 
 ```bat
 conda env create -f environment.yml
-mkdir data
+if not exist data mkdir data
 curl.exe -fL "https://api.optimize.esa.int/media/problems/spoc-trappist-tour-trappist-tour-1679042673855.py" -o "data/esa_trappist_tour.py"
 ```
 
-On Linux, run the same Conda command, then use `mkdir -p data` and `curl -fL` with the same download URL and output path.
-
-Download [NASA's TRAPPIST-1 dataset from Kaggle](https://www.kaggle.com/datasets/nasa/trappist1), extract `dataset.csv`, and put it in the `data` directory. The CSV supplies planet IDs and orbital periods for the route display. The ESA evaluator supplies the trajectory physics and constraints.
-
-Test the official example, then run the planner:
-
-```powershell
-conda run -n trappist-tour python src/main.py --example
-conda run -n trappist-tour python src/main.py --method genetic --budget 1000 --seed 42 --output pareto.json
-conda run -n trappist-tour python src/main.py --method random --budget 1000 --seed 42
-conda run -n trappist-tour python src/main.py --method refine --budget 50000 --seed 42 --output refined-pareto.json --submission submission.json
-```
-
-The terminal shows the evaluation counts and the shortest and lowest-delta-v feasible trajectories found. The optional JSON output stores the Pareto front and each trajectory's 34 decision variables. Use `--help` to see inputs, including custom file paths. The planner runs independently of Kaggle after the CSV is downloaded.
-
-## Experiments
-
-The notebook checks the official example, implements random search and a genetic algorithm, and compares them at equal evaluation budgets. The larger experiment used seeds 42–46 and 1,000 evaluator calls per method per seed.
-
-| Method | Feasible evaluations | Median search time per 1,000 evaluations | ESA hypervolume |
-| --- | ---: | ---: | ---: |
-| Random search | 275 / 5,000 (5.5%) | 0.390 s | 0 |
-| Genetic algorithm | 2,699 / 5,000 (54.0%) | 0.475 s | 0 |
-
-The genetic algorithm produced more feasible evaluations in every run. Neither method found a trajectory inside both ESA scoring thresholds. The notebook includes code to reproduce the feasible Pareto fronts and a time and space complexity analysis.
-
-## Local refinement of the official example
-
-The refinement mode starts from the ESA example, preserves its planet order, and makes small changes to individual continuous variables within their bounds. It accepts feasible improvements using the sum of delta-v and flight time normalized by the ESA reference values. The CLI displays the starting and final trajectories separately and exports the nondominated generated routes. This seeded experiment is separate from the random and genetic comparison.
-
-In the Linux verification run with seed 42 and 50,000 mutations after the starting evaluation, the example improved from **2,378.99 m/s and 3,469.83 days** to **1,154.97 m/s and 3,468.74 days**. The final trajectory satisfied the official constraints and both scoring thresholds.
-
-## Reproduce and verify the results
-
-Check the published ESA-format JSON using the official evaluator. This command works without the Kaggle CSV.
+On Linux or macOS, use your Miniforge shell. The Conda package solve depends on the platform having a compatible PyKEP 2.6 build.
 
 ```sh
-conda run -n trappist-tour python src/main.py --verify results/submission.json
+conda env create -f environment.yml
+mkdir -p data
+curl -fL "https://api.optimize.esa.int/media/problems/spoc-trappist-tour-trappist-tour-1679042673855.py" -o "data/esa_trappist_tour.py"
 ```
 
-Verification checks the challenge and problem IDs, the 100-vector limit, vector lengths and bounds, planet permutations, and both trajectory constraints. It then reports Pareto dominance and computes hypervolume against ESA's reference point of 2,500 m/s and 4,000 days. Trajectories must be strictly below both reference values to contribute positive area.
+The comparison and verifier use the ESA evaluator alone. For planet lookup or the regular planner commands, extract `dataset.csv` into `data` from the NASA catalog on Kaggle. Its values are used for display. The optimizer uses the ESA trajectory model. [NASA TRAPPIST-1 dataset](https://www.kaggle.com/datasets/nasa/trappist1)
 
-The refinement command generates an analysis JSON and an ESA-format `submission.json`. The `--submission` option exports up to 100 nondominated candidates that meet both scoring thresholds. Run the automated checks with the evaluator installed.
+```sh
+conda run -n trappist-tour python src/main.py --example
+conda run -n trappist-tour python src/main.py --method memetic --budget 50000 --seed 42 --output pareto.json --submission submission.json
+conda run -n trappist-tour python src/main.py --planet e
+conda run -n trappist-tour python src/main.py --planet all
+conda run --no-capture-output -n trappist-tour python src/main.py --planet
+```
 
-```bat
+The last command asks for a letter from b through h or `all`. It displays the ESA ID and CSV fields, with missing values labeled explicitly.
+
+## Reproduce the comparison and submission
+
+```sh
+conda run --no-capture-output -n trappist-tour python src/experiment.py --budget 50000
+conda run -n trappist-tour python src/main.py --verify results/submission.json
 conda run -n trappist-tour python -m unittest discover -s tests -v
 ```
 
-The tests cover bounded candidate generation, permutation preservation, Pareto filtering, the submission limit, and re-evaluation of all published vectors. The official-evaluator test reports a skip if the downloaded evaluator is missing.
+The experiment runs seeds 42–46 with 50,000 evaluator calls per method and seed. The refinement budget includes the starting example in this experiment. The standalone `--method refine --budget B` CLI keeps its original convention of B mutations after the starting evaluation. The experiment replaces `results/submission.json` and `results/pareto-front.svg`. Use `--submission` and `--plot` on the experiment command to change those paths. The notebook includes saved output and setup instructions for local and Kaggle runs.
 
-## Project files
+### Execute the notebook on Kaggle
 
-| File | Responsibility |
-| --- | --- |
-| `src/main.py` | Terminal arguments and input/output flow |
-| `src/planet_data.py` | Load and validate the Kaggle CSV |
-| `src/evaluator.py` | Load and call the official ESA evaluator |
-| `src/search.py` | Random search and genetic search |
-| `src/refinement.py` | Optimize the official example at a fixed planet order |
-| `src/results.py` | Pareto filtering, terminal route display, and JSON exports |
-| `tests/test_project.py` | Regression tests for encoding, scoring, and export |
-| `environment.yml` | Local Conda dependencies |
-| `results/` | Verified candidates and Pareto graph |
-| `notebooks/` | Earlier experiment comparisons and complexity analysis |
+Enable internet access in the Kaggle session and place the checkout in `/kaggle/working/spOC-trappist-tour`. Download the ESA evaluator using the Linux setup command above. With Micromamba available, run these commands from the checkout in a Kaggle shell cell. The executed notebook is written in the writable checkout.
+
+```sh
+micromamba create -y -n trappist-tour -f environment.yml
+micromamba install -y -n trappist-tour -c conda-forge ipykernel nbclient
+micromamba run -n trappist-tour jupyter execute --inplace --timeout=800 notebooks/trappist-tour.ipynb
+```
+
+Use the same `jupyter execute` command with `conda run -n trappist-tour` for local reproduction after installing `ipykernel` and `nbclient` in that environment. These packages are notebook tooling only.
+
+## Search and submission selection
+
+Random search samples bounded continuous variables and planet permutations uniformly. The original genetic baseline uses tournament selection, continuous crossover, and permutation-preserving crossover and mutation. Refinement perturbs one continuous variable of the official example at a time with its visit order fixed.
+
+The memetic search initializes from the ESA example and maintains eight incumbents with different time weights. Candidates compete first on constraint violation and then on the weighted objective. The method mixes bounded coordinate mutations, exchanges coordinates between trajectories with matching orders, swaps pairs of planet IDs, and periodically evaluates a random restart. Prolonged stagnation reduces the local step size. The starting example counts toward the evaluation budget.
+
+The submission combines scoring candidates from the four methods. Pareto filtering removes dominated and duplicate objective pairs. If there are more than 100 points, the exporter repeatedly removes the smallest marginal hypervolume contribution among interior points and recomputes the contributions after removal. Both extrema are preserved. This greedy rule is a heuristic for selecting a high-hypervolume subset. Every submitted vector is re-evaluated with the original ESA evaluator.
 
 ## Complexity
 
-Let **B** be the evaluation budget, **d** the number of continuous variables, **k** the number of planets, **P** the genetic population size, **F** the number of feasible samples retained, and **E** the time for one ESA evaluation. Random search takes O(B(d + k + E)) time. Genetic search takes O(B(d + k² + P log P + E)) time using a conservative bound for population sorting and list membership during crossover. Local refinement takes O(B(d + k + E)) time and one extra evaluation for the starting example. Search storage is O(F(d + k)) for retained routes, with O(P(d + k)) extra for the genetic population. Pareto extraction takes O(F log F) time and O(F) auxiliary space.
+Let **B** be the number of evaluations, **d** the continuous dimension, **k** the number of planets, **P** the number of genetic individuals or memetic incumbents, **F** the number of retained feasible evaluations, **E** the time for one official fitness call, and **M** the size of the scoring Pareto front before pruning.
+
+| Step | Time | Auxiliary space |
+| --- | --- | --- |
+| Random search | O(B(d + k + E)) | O(F(d + k) + d + k) |
+| Genetic baseline | O(B(d + k² + P log P + E)) | O((F + P)(d + k)) |
+| Local refinement | O(B(d + k + E)) | O(F(d + k) + d + k) |
+| Memetic search | O(B(d + k + P + E)) | O((F + P)(d + k)) |
+| Pareto filtering and hypervolume | O(F log F) | O(F) |
+| Greedy pruning after filtering | O(M²) worst case | O(M) |
 
 ## References
 
