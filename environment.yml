@@ -6,3 +6,4 @@ dependencies:
   - python=3.13
   - pykep=2.6.4
   - numpy=2.3.5
+  - matplotlib>=3.4.3
