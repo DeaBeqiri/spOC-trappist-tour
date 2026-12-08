@@ -5,6 +5,7 @@ from pathlib import Path
 from time import perf_counter
 
 from evaluator import load_evaluator
+from memetic import memetic_search
 from planet_data import PLANET_IDS, print_planets, read_planets
 from refinement import refine_example
 from results import (
@@ -27,7 +28,7 @@ def main():
     parser.add_argument("--evaluator", type=Path, default=ROOT / "data" / "esa_trappist_tour.py")
     parser.add_argument("--budget", type=int, default=1000)
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--method", choices=("random", "genetic", "refine"), default="genetic")
+    parser.add_argument("--method", choices=("random", "genetic", "refine", "memetic"), default="genetic")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--example", action="store_true", help="Evaluate the official ESA example.")
     mode.add_argument("--verify", type=Path, help="Check an ESA submission and calculate its hypervolume.")
@@ -81,6 +82,8 @@ def main():
             print("\nAfter refinement")
             print_route(*after, planets)
             print("\nSearch summary (excludes the starting example evaluation)")
+        elif args.method == "memetic":
+            feasible, failures = memetic_search(udp, args.budget, args.seed)
         else:
             feasible, failures = search(udp, args.budget, args.seed, args.method)
         elapsed = perf_counter() - started

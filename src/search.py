@@ -32,13 +32,19 @@ def offspring(first, second, rng, lower, upper):
     return values, order
 
 
-def selection_key(fitness):
+def constraint_key(fitness):
+    """Rank feasible, infeasible and failed evaluations by constraint violation."""
     if fitness is None:
-        return (2, float("inf"), float("inf"))
-    dv, days, equality, inequality = fitness
-    objective = dv / DV_REFERENCE + days / TIME_REFERENCE
+        return (2, float("inf"))
+    _, _, equality, inequality = fitness
     violation = abs(equality) + max(0, inequality) / SAFE_STAR_DISTANCE
-    return (int(violation > 0), violation, objective)
+    return (int(violation > 0), violation)
+
+
+def selection_key(fitness):
+    objective = (fitness[0] / DV_REFERENCE + fitness[1] / TIME_REFERENCE
+                 if fitness is not None else float("inf"))
+    return (*constraint_key(fitness), objective)
 
 
 def search(udp, budget, seed, method):

@@ -46,7 +46,7 @@ def hypervolume(front):
     """Compute the area dominated by the scoring Pareto front."""
     previous_delta_v = DV_REFERENCE
     areas = []
-    for fitness, _ in front:
+    for fitness, _ in pareto_front(front):
         if scores(fitness):
             delta_v, days = fitness[:2]
             areas.append((previous_delta_v - delta_v) * (TIME_REFERENCE - days))
@@ -100,16 +100,25 @@ def write_results(path, method, seed, budget, front):
     path.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
 
 
+def select_submission(candidates, limit=MAX_SUBMISSION_VECTORS):
+    """Greedily remove the least HV contribution while preserving both extremes."""
+    front = pareto_front(entry for entry in candidates if scores(entry[0]))
+    if limit < 2:
+        raise ValueError("The submission limit must allow both Pareto extremes.")
+    while len(front) > limit:
+        def contribution(i):
+            dv, days = front[i][0][:2]
+            return (front[i - 1][0][0] - dv) * (front[i + 1][0][1] - days)
+
+        del front[min(range(1, len(front) - 1), key=contribution)]
+    return front
+
+
 def write_submission(path, front):
     """Write up to 100 scoring Pareto routes in the official ESA format."""
-    scoring = [candidate for fitness, candidate in front
-               if scores(fitness)]
+    scoring = [candidate for _, candidate in select_submission(front)]
     if not scoring:
         raise ValueError("No Pareto trajectory is inside both ESA scoring thresholds.")
-    if len(scoring) > MAX_SUBMISSION_VECTORS:
-        # Keep both extremes and sample the front evenly by flight-time rank.
-        last_rank = MAX_SUBMISSION_VECTORS - 1
-        scoring = [scoring[i * (len(scoring) - 1) // last_rank] for i in range(MAX_SUBMISSION_VECTORS)]
     submission = [{
         "decisionVector": scoring,
         "problem": ESA_PROBLEM,
