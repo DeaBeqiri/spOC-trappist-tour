@@ -6,7 +6,7 @@ from time import perf_counter
 
 from evaluator import load_evaluator
 from memetic import memetic_search
-from planet_data import PLANET_IDS, print_planets, read_planets
+from planet_data import read_planets
 from refinement import refine_example
 from results import (
     hypervolume,
@@ -32,32 +32,16 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--example", action="store_true", help="Evaluate the official ESA example.")
     mode.add_argument("--verify", type=Path, help="Check an ESA submission and calculate its hypervolume.")
-    mode.add_argument(
-        "--planet", nargs="?", const="", type=str.lower, choices=(*PLANET_IDS, "all", ""),
-        metavar="PLANET", help="Show one planet (b–h), all planets, or prompt for a choice.",
-    )
     parser.add_argument("--output", type=Path, help="Save the Pareto front and decision vectors as JSON.")
     parser.add_argument("--submission", type=Path, help="Export scoring Pareto routes in ESA format.")
     args = parser.parse_args()
     if args.budget < 1 or args.seed < 0:
         parser.error("Use a positive evaluation budget and a non-negative seed.")
 
-    if (args.example or args.verify or args.planet is not None) and (args.output or args.submission):
+    if (args.example or args.verify) and (args.output or args.submission):
         parser.error("--output and --submission are available for search runs.")
 
     try:
-        if args.planet is not None:
-            selection = args.planet
-            if not selection:
-                try:
-                    selection = input("Choose a planet (b, c, d, e, f, g, h) or all: ").strip().lower()
-                except EOFError:
-                    parser.error("Enter a planet letter from b to h, or all.")
-                if selection not in (*PLANET_IDS, "all"):
-                    parser.error("Choose a planet letter from b to h, or all.")
-            print_planets(args.dataset, selection)
-            return
-
         udp = load_evaluator(args.evaluator)
         if args.verify:
             evaluated = verify_submission(args.verify, udp)

@@ -5,19 +5,9 @@ import math
 
 PLANET_IDS = tuple("bcdefgh")
 PERIOD_COLUMN = "Orbital Period (days)"
-PROFILE_COLUMNS = (
-    PERIOD_COLUMN,
-    "Orbit Semi-Major Axis (AU)",
-    "Eccentricity",
-    "Inclination (deg)",
-    "Planet Mass (Jupiter mass)",
-    "Planet Radius (Jupiter radii)",
-    "Planet Density (g/cm**3)",
-    "Discovery Method",
-)
 
 
-def _read_planet_rows(path):
+def read_planets(path):
     with path.open(encoding="utf-8-sig", newline="") as source:
         rows = csv.DictReader(source)
         required = {"Host Name", "Letter", PERIOD_COLUMN}
@@ -33,28 +23,8 @@ def _read_planet_rows(path):
             period = float(row[PERIOD_COLUMN] or "nan")
             if not math.isfinite(period) or period <= 0:
                 raise ValueError(f"Invalid orbital period for planet {letter}.")
-            planets[letter] = row
+            planets[letter] = period
 
     if set(planets) != set(PLANET_IDS):
         raise ValueError("The dataset must include all seven planets, b through h.")
     return planets
-
-
-def read_planets(path):
-    return {
-        letter: float(row[PERIOD_COLUMN])
-        for letter, row in _read_planet_rows(path).items()
-    }
-
-
-def print_planets(path, selection):
-    if not path.is_file():
-        raise ValueError(f"Planet dataset missing: {path}. See the README for the Kaggle download.")
-    planets = _read_planet_rows(path)
-    for planet_id, letter in enumerate(PLANET_IDS):
-        if selection not in ("all", letter):
-            continue
-        print(f"TRAPPIST-1 {letter} (ESA ID {planet_id})")
-        for column in PROFILE_COLUMNS:
-            value = (planets[letter].get(column) or "").strip()
-            print(f"  {column}: {value or 'Not available'}")
