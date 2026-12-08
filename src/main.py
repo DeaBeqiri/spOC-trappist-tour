@@ -7,8 +7,16 @@ from time import perf_counter
 from evaluator import load_evaluator
 from planet_data import read_planets
 from refinement import refine_example
-from results import pareto_front, print_route, write_results, write_submission
-from search import DV_REFERENCE, TIME_REFERENCE, search
+from results import (
+    hypervolume,
+    pareto_front,
+    print_route,
+    scores,
+    verify_submission,
+    write_results,
+    write_submission,
+)
+from search import search
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -20,19 +28,31 @@ def main():
     parser.add_argument("--budget", type=int, default=1000)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--method", choices=("random", "genetic", "refine"), default="genetic")
-    parser.add_argument("--example", action="store_true", help="Evaluate the official ESA example.")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--example", action="store_true", help="Evaluate the official ESA example.")
+    mode.add_argument("--verify", type=Path, help="Check an ESA submission and calculate its hypervolume.")
     parser.add_argument("--output", type=Path, help="Save the Pareto front and decision vectors as JSON.")
     parser.add_argument("--submission", type=Path, help="Export scoring Pareto routes in ESA format.")
     args = parser.parse_args()
     if args.budget < 1 or args.seed < 0:
         parser.error("Use a positive evaluation budget and a non-negative seed.")
 
+    if (args.example or args.verify) and (args.output or args.submission):
+        parser.error("--output and --submission are available for search runs.")
+
     try:
-        planets = read_planets(args.dataset)
         udp = load_evaluator(args.evaluator)
+        if args.verify:
+            evaluated = verify_submission(args.verify, udp)
+            front = pareto_front(evaluated)
+            print(f"Feasible decision vectors: {len(evaluated)}")
+            print(f"Within both ESA scoring thresholds: {sum(scores(f) for f, _ in evaluated)}")
+            print(f"Nondominated objective pairs: {len(front)}")
+            print(f"Hypervolume: {hypervolume(front):,.2f}")
+            return
+
+        planets = read_planets(args.dataset)
         if args.example:
-            if args.output or args.submission:
-                parser.error("--output and --submission are available for search runs.")
             candidate = udp.example()
             print_route(udp.fitness(candidate), candidate, planets)
             return
@@ -54,7 +74,7 @@ def main():
         front = pareto_front(frontier_candidates)
         print(f"Method: {args.method} | Seed: {args.seed} | Evaluations: {args.budget}")
         print(f"Feasible: {len(feasible)} | Evaluation failures: {failures} | Pareto routes: {len(front)}")
-        scoring = sum(f[0] < DV_REFERENCE and f[1] < TIME_REFERENCE for f, _ in feasible)
+        scoring = sum(scores(f) for f, _ in feasible)
         print(f"Within both ESA scoring thresholds: {scoring}")
         print(f"Elapsed time: {elapsed:.3f} s")
         if front:
