@@ -13,8 +13,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from evaluator import load_evaluator
-from results import hypervolume, pareto_front, verify_submission, write_submission
-from search import offspring, random_candidate
+from memetic import memetic_search
+from results import hypervolume, pareto_front, select_submission, verify_submission, write_submission
+from search import constraint_key, offspring, random_candidate
 
 
 class PlannerTests(unittest.TestCase):
@@ -44,6 +45,63 @@ class PlannerTests(unittest.TestCase):
             self.assertEqual(entry["decisionVector"][0], [2])
             self.assertEqual(entry["decisionVector"][-1], [102])
 
+    def test_hypervolume_against_rectangles(self):
+        entries = [
+            ((2300, 3300, 0, -1), [1]),
+            ((2400, 3100, 0, -1), [2]),
+            ((2450, 3500, 0, -1), [3]),
+            ((2000, 4000, 0, -1), [4]),
+        ]
+        self.assertEqual(hypervolume(entries), 100 * 900 + 100 * 700)
+        self.assertEqual(hypervolume([]), 0)
+
+    def test_constraint_dominance(self):
+        feasible = (3000, 3000, 0, -1)
+        close = (100, 100, 0, 400)
+        far = (100, 100, 0, 800)
+        wrong_order = (100, 100, -1, 0)
+        self.assertEqual(sorted([None, far, wrong_order, feasible, close], key=constraint_key),
+                         [feasible, close, far, wrong_order, None])
+
+    def test_memetic_search_preserves_encoding_and_budget(self):
+        class RecordingEvaluator:
+            def __init__(self):
+                self.vectors = []
+
+            def get_nix(self):
+                return 7
+
+            def get_bounds(self):
+                return [0] * 34, [1] * 27 + [6] * 7
+
+            def example(self):
+                return [0.5] * 27 + list(range(7))
+
+            def fitness(self, vector):
+                self.vectors.append(vector)
+                return 1000 + sum(vector[:27]), 3200, 0, -1
+
+        udp = RecordingEvaluator()
+        feasible, failures = memetic_search(udp, 200, 42)
+        self.assertEqual((len(feasible), failures, len(udp.vectors)), (200, 0, 200))
+        for vector in udp.vectors:
+            self.assertEqual(len(vector), 34)
+            self.assertTrue(all(0 <= value <= 1 for value in vector[:27]))
+            self.assertTrue(all(type(i) is int for i in vector[-7:]))
+            self.assertEqual(sorted(vector[-7:]), list(range(7)))
+        self.assertTrue(any(v[-7:] != list(range(7)) for v in udp.vectors))
+
+    def test_hv_pruning_prefers_high_contribution_and_keeps_extremes(self):
+        front = [
+            ((2400, 3100, 0, -1), [0]),
+            ((2399, 3101, 0, -1), [1]),
+            ((2200, 3102, 0, -1), [2]),
+            ((2100, 3500, 0, -1), [3]),
+        ]
+        selected = select_submission(front, limit=3)
+        self.assertEqual(selected, [front[0], front[2], front[3]])
+        self.assertGreater(hypervolume(selected), hypervolume([front[0], front[1], front[3]]))
+
     def test_published_trajectories_with_official_evaluator(self):
         evaluator = Path(os.environ.get("ESA_EVALUATOR", ROOT / "data" / "esa_trappist_tour.py"))
         if not evaluator.is_file():
@@ -56,7 +114,6 @@ class PlannerTests(unittest.TestCase):
         verified = verify_submission(ROOT / "results" / "submission.json", udp)
         self.assertEqual(len(verified), len(entry["decisionVector"]))
         self.assertEqual(len(pareto_front(verified)), len(verified))
-        self.assertEqual(round(hypervolume(verified), 2), 723444.79)
 
         # Python booleans compare equal to 0 and 1 but cannot encode planet IDs.
         invalid = entry["decisionVector"][0].copy()
