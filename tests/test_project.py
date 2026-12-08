@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from evaluator import load_evaluator
-from results import pareto_front, write_submission
+from results import hypervolume, pareto_front, verify_submission, write_submission
 from search import offspring, random_candidate
 
 
@@ -53,6 +53,20 @@ class PlannerTests(unittest.TestCase):
         entry, = json.loads((ROOT / "results" / "submission.json").read_text(encoding="utf-8"))
         self.assertGreater(len(entry["decisionVector"]), 0)
         self.assertLessEqual(len(entry["decisionVector"]), 100)
+        verified = verify_submission(ROOT / "results" / "submission.json", udp)
+        self.assertEqual(len(verified), len(entry["decisionVector"]))
+        self.assertEqual(len(pareto_front(verified)), len(verified))
+        self.assertEqual(round(hypervolume(verified), 2), 723444.79)
+
+        # Python booleans compare equal to 0 and 1 but cannot encode planet IDs.
+        invalid = entry["decisionVector"][0].copy()
+        invalid[-7] = bool(invalid[-7])
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "invalid.json"
+            output.write_text(json.dumps([{**entry, "decisionVector": [invalid]}]), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "integer IDs"):
+                verify_submission(output, udp)
+
         for vector in entry["decisionVector"]:
             with self.subTest(vector=vector):
                 self.assertEqual(len(vector), 34)
